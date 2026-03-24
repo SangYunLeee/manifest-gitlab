@@ -1,103 +1,57 @@
-gitlab:
-  global:
-    hosts:
-      domain: example.com        # 실제 도메인으로 변경
-      https: false               # 도메인/TLS 설정 후 true로 변경
+name: gitlab
 
-    ingress:
-      configureCertmanager: false
-      class: nginx
-      annotations:
-        kubernetes.io/ingress.class: nginx
+app:
+  nodeSelector:
+    kubernetes.io/hostname: node1
+  replicaCount: 1
+  image:
+    repository: gitlab/gitlab-ce
+    tag: "17.8.1-ce.0"
+  resources:
+    requests:
+      cpu: 500m
+      memory: 2Gi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+  env:
+    - name: GITLAB_OMNIBUS_CONFIG
+      value: |
+        external_url 'http://gitlab.example.com'
+        gitlab_rails['gitlab_shell_ssh_port'] = 32022
+        nginx['listen_port'] = 80
+        nginx['listen_https'] = false
+        postgresql['enable'] = true
+        redis['enable'] = true
+        prometheus_monitoring['enable'] = false
+  volumes:
+    - name: gitlab-config
+      hostPath:
+        path: /k8s/gitlab/config
+        type: DirectoryOrCreate
+    - name: gitlab-logs
+      hostPath:
+        path: /k8s/gitlab/logs
+        type: DirectoryOrCreate
+    - name: gitlab-data
+      hostPath:
+        path: /k8s/gitlab/data
+        type: DirectoryOrCreate
+  volumeMounts:
+    - name: gitlab-config
+      mountPath: /etc/gitlab
+    - name: gitlab-logs
+      mountPath: /var/log/gitlab
+    - name: gitlab-data
+      mountPath: /var/opt/gitlab
 
-    # GitLab shell (SSH) nodePort
-    shell:
-      port: 32022
+service:
+  http:
+    port: 80
+    targetPort: 80
+  ssh:
+    nodePort: 32022
+    targetPort: 22
 
-  # 경량화: 불필요한 컴포넌트 비활성화
-  certmanager:
-    install: false
-
-  nginx-ingress:
-    enabled: false             # 클러스터에 ingress-nginx 이미 존재
-
-  prometheus:
-    install: false
-
-  gitlab-runner:
-    install: false             # 추후 별도 App으로 추가
-
-  registry:
-    enabled: false             # 필요 시 활성화
-
-  # MinIO (object storage) - 내장 사용
-  minio:
-    persistence:
-      storageClass: local-path
-      size: 10Gi
-
-  # PostgreSQL 내장
-  postgresql:
-    primary:
-      nodeSelector:
-        kubernetes.io/hostname: node1
-      persistence:
-        storageClass: local-path
-        size: 10Gi
-
-  # Redis 내장
-  redis:
-    master:
-      nodeSelector:
-        kubernetes.io/hostname: node1
-      persistence:
-        storageClass: local-path
-        size: 5Gi
-
-  # GitLab 컴포넌트
-  gitlab:
-    webservice:
-      replicaCount: 1
-      nodeSelector:
-        kubernetes.io/hostname: node1
-      resources:
-        limits:
-          cpu: 1500m
-          memory: 3Gi
-        requests:
-          cpu: 300m
-          memory: 1.5Gi
-
-    sidekiq:
-      replicaCount: 1
-      nodeSelector:
-        kubernetes.io/hostname: node1
-      resources:
-        limits:
-          cpu: 500m
-          memory: 1Gi
-        requests:
-          cpu: 100m
-          memory: 500Mi
-
-    gitaly:
-      nodeSelector:
-        kubernetes.io/hostname: node1
-      persistence:
-        storageClass: local-path
-        size: 20Gi
-      resources:
-        limits:
-          cpu: 500m
-          memory: 1Gi
-        requests:
-          cpu: 100m
-          memory: 200Mi
-
-    gitlab-shell:
-      replicaCount: 1
-      nodeSelector:
-        kubernetes.io/hostname: node1
-      service:
-        type: NodePort
-        nodePort: 32022
+ingress:
+  host: gitlab.example.com
