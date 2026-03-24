@@ -8,5 +8,5 @@ appVersion: "17.0.0"
 
 dependencies:
   - name: gitlab
-    version: "8.0.0"
+    version: "8.10.1"
     repository: https://charts.gitlab.io/

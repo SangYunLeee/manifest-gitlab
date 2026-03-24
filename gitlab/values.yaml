@@ -2,59 +2,76 @@ gitlab:
   global:
     hosts:
       domain: example.com        # 실제 도메인으로 변경
-      https: true
+      https: false               # 도메인/TLS 설정 후 true로 변경
 
     ingress:
       configureCertmanager: false
       class: nginx
+      annotations:
+        kubernetes.io/ingress.class: nginx
 
-    # PostgreSQL 설정 (내장 사용)
-    psql:
-      password:
-        secret: gitlab-postgresql-password
-        key: postgresql-password
+    # GitLab shell (SSH) nodePort
+    shell:
+      port: 32022
 
-  # 내장 컴포넌트 활성화 여부
-  postgresql:
-    install: true
-    primary:
-      persistence:
-        enabled: true
-        size: 10Gi
-
-  redis:
-    install: true
-    master:
-      persistence:
-        enabled: true
-        size: 5Gi
-
-  gitlab-runner:
-    install: false     # 필요 시 true
-
+  # 경량화: 불필요한 컴포넌트 비활성화
   certmanager:
     install: false
 
   nginx-ingress:
-    enabled: false     # 외부 ingress controller 사용 시 false
+    enabled: false             # 클러스터에 ingress-nginx 이미 존재
 
   prometheus:
     install: false
 
-  # GitLab 컴포넌트 리소스
+  gitlab-runner:
+    install: false             # 추후 별도 App으로 추가
+
+  registry:
+    enabled: false             # 필요 시 활성화
+
+  # MinIO (object storage) - 내장 사용
+  minio:
+    persistence:
+      storageClass: local-path
+      size: 10Gi
+
+  # PostgreSQL 내장
+  postgresql:
+    primary:
+      nodeSelector:
+        kubernetes.io/hostname: node1
+      persistence:
+        storageClass: local-path
+        size: 10Gi
+
+  # Redis 내장
+  redis:
+    master:
+      nodeSelector:
+        kubernetes.io/hostname: node1
+      persistence:
+        storageClass: local-path
+        size: 5Gi
+
+  # GitLab 컴포넌트
   gitlab:
     webservice:
       replicaCount: 1
+      nodeSelector:
+        kubernetes.io/hostname: node1
       resources:
         limits:
-          cpu: 1000m
-          memory: 2Gi
+          cpu: 1500m
+          memory: 3Gi
         requests:
           cpu: 300m
-          memory: 1Gi
+          memory: 1.5Gi
 
     sidekiq:
       replicaCount: 1
+      nodeSelector:
+        kubernetes.io/hostname: node1
       resources:
         limits:
           cpu: 500m
@@ -64,8 +81,10 @@ gitlab:
           memory: 500Mi
 
     gitaly:
+      nodeSelector:
+        kubernetes.io/hostname: node1
       persistence:
-        enabled: true
+        storageClass: local-path
         size: 20Gi
       resources:
         limits:
@@ -74,3 +93,11 @@ gitlab:
         requests:
           cpu: 100m
           memory: 200Mi
+
+    gitlab-shell:
+      replicaCount: 1
+      nodeSelector:
+        kubernetes.io/hostname: node1
+      service:
+        type: NodePort
+        nodePort: 32022
